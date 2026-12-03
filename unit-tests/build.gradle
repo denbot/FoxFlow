@@ -1,8 +1,6 @@
-import javax.tools.ToolProvider
-
 plugins {
     id "java"
-    id "application"
+    id "bot.den.feature-suites"
     alias(libs.plugins.gradlerio)
 }
 
@@ -11,200 +9,68 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-def ROBOT_MAIN_CLASS = "frc.robot.Main"
+// One test suite is generated per valid combination of features. Each feature adds src/main<Feature> and
+// src/test<Feature>, and its dependencies go in feature<Feature>Implementation.
+featureSuites {
+    feature 'None'
+    feature 'V2'
+    feature 'WPILib'
 
-// Define my targets (SystemCore) and artifacts (deployable files)
-// This is added by GradleRIO's backing project DeployUtils.
-deploy {
-    targets {
-        systemcore(getTargetTypeClass('SystemCore')) {
-            // Team number is loaded either from the .wpilib/wpilib_preferences.json
-            // or from command line. If not found an exception will be thrown.
-            // You can use getTeamOrDefault(team) instead of getTeamNumber if you
-            // want to store a team number in this file.
-            team = 9586
-            // Use the default systemcore host name. This must be called after setting team
-            // as happens on the line above
-            useDefaultSystemcoreHostName()
-            debug = project.wpilib.getDebugOrDefault(false)
+    exactlyOneOf 'None', 'V2'
+    requires 'None', 'WPILib'
+    requires 'V2', 'WPILib'
 
-            artifacts {
-                // First part is artifact name, 2nd is artifact type
-                // getTargetTypeClass is a shortcut to get the class type using a string
-
-                wpilibJava(getArtifactTypeClass('WPILibJavaArtifact')) {
-                    // Set to true to use debug including JNI, which will drastically impact performance.
-                    debugJni = false
-                }
-
-                // Static files artifact
-                wpilibStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
-                    files = project.fileTree('src/main/deploy')
-                    directory = '/home/systemcore/deploy'
-                    deleteOldFiles = false // Change to true to delete files on systemcore that no
-                                           // longer exist in deploy directory of this project
-                }
-            }
-        }
-    }
+    generate()
 }
 
-def deployArtifact = deploy.targets.systemcore.artifacts.wpilibJava
-
-// Set to true to use debug for simulation including JNI
-wpi.java.runSimWithDebugJni = false
-
-// Set this to true to enable desktop support.
-def includeDesktopSupport = true
-
-// We have multiple test suits that run against different libraries. For example, you can use testV2Implementation
-// in the dependencies to add testImplementation directives only for the testV2 module.
-def commandsSuites = ['None', 'V2']
-
-sourceSets {
-    // The shared sources are compiled by each suite instead
-    test {
-        java.srcDirs = []
-    }
-}
-
-testing {
-    suites {
-        commandsSuites.each { suite ->
-            create("test${suite}", JvmTestSuite) {
-                useJUnitJupiter('5.10.1')
-                sources {
-                    java.srcDirs = ['src/test/java', "src/test${suite}/java"]
-                    resources.srcDirs = ['src/test/resources', "src/test${suite}/resources"]
-                    compileClasspath += sourceSets.main.output
-                    runtimeClasspath += sourceSets.main.output
-                }
-                targets.configureEach {
-                    testTask.configure {
-                        description = "Runs the tests against the ${suite} commands suite."
-                    }
-                }
-            }
-        }
-    }
-}
-
-configurations {
-    commandsSuites.each { suite ->
-        named("test${suite}Implementation") { extendsFrom testImplementation }
-        named("test${suite}RuntimeOnly") { extendsFrom testRuntimeOnly }
-    }
-}
-
-// Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
-// Also defines JUnit 5.
 dependencies {
-    annotationProcessor wpi.java.deps.wpilibAnnotations()
-    implementation wpi.java.deps.wpilib()
-    implementation wpi.java.vendor.java()
-
-    systemcoreDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.systemcore)
-    systemcoreDebug wpi.java.vendor.jniDebug(wpi.platforms.systemcore)
-
-    systemcoreRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.systemcore)
-    systemcoreRelease wpi.java.vendor.jniRelease(wpi.platforms.systemcore)
-
-    nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
-    nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)
-    simulationDebug wpi.sim.enableDebug()
-
-    nativeRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
-    nativeRelease wpi.java.vendor.jniRelease(wpi.platforms.desktop)
-    simulationRelease wpi.sim.enableRelease()
+    implementation(project(":foxflow"))
+    annotationProcessor(project(":foxflow-annotations"))
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
     testImplementation 'com.google.testing.compile:compile-testing:0.24.0'
     testImplementation(project(":foxflow-annotations"))
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-    testV2Implementation "org.wpilib.commandsv2:commandsv2-java:${wpi.versions.wpilibVersion.get()}"
+    featureWPILibImplementation wpi.java.deps.wpilib()
+    // JNI natives extracted by GradleRIO for the WPILib suites' test tasks
+    nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
+    nativeRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
 
-    implementation(project(":foxflow"))
-    annotationProcessor(project(":foxflow-annotations"))
+    featureV2Implementation "org.wpilib.commandsv2:commandsv2-java:${wpi.versions.wpilibVersion.get()}"
 }
 
-tasks.named('compileJava') {
-    options.compilerArgs.add '-proc:none'
-}
+featureSuites.suites.all { suite ->
+    suite.testSuite.useJUnitJupiter('5.10.1')
 
-commandsSuites.each { suite ->
-    def sourceSet = sourceSets.named("test${suite}").get()
-    def fixtureClasses = sourceSets.main.output.classesDirs
-    def classpath = sourceSet.compileClasspath
-    def processorPath = configurations.annotationProcessor
-    def outDir = layout.buildDirectory.dir("generated/fixtures/test${suite}")
-
-    def generate = tasks.register("generateTest${suite}Machines") {
-        description = "Generates the fixture state machines for the ${suite} commands suite."
-        inputs.files(fixtureClasses)
-        inputs.files(classpath)
-        inputs.files(processorPath)
-        outputs.dir(outDir)
-        doLast {
-            def out = outDir.get().asFile
-            out.deleteDir()
-            out.mkdirs()
-
-            def classNames = []
-            fixtureClasses.asFileTree.matching { include '**/*.class'; exclude '**/*$*' }.visit { details ->
-                if (!details.directory) {
-                    classNames << details.relativePath.pathString.replace('.class', '').replace('/', '.')
-                }
-            }
-
-            def javac = ToolProvider.systemJavaCompiler
-            def args = ['-proc:only', '-Afoxflow.stablePackageNames', '-processorpath', processorPath.asPath, '-cp', classpath.asPath, '-s', out.path] + classNames
-            if (javac.run(null, null, null, args as String[]) != 0) {
-                throw new GradleException("Annotation processing failed for test${suite}")
-            }
+    if ('WPILib' in suite.features) {
+        suite.testSuite.targets.configureEach {
+            testTask.configure { wpi.java.configureTestTasks(it) }
         }
     }
-    sourceSet.java.srcDir(generate)
+
+    tasks.named(suite.mainSourceSet.compileJavaTaskName) {
+        options.compilerArgs.add '-Afoxflow.stablePackageNames'
+    }
+
+    def testSourceSet = suite.testSourceSet
+    def fixtureDirs = ['src/fixtures/java']
 
     // Add `editFixtures=true` to ~/.gradle/gradle.properties on your machine to make this show fixture files with IDE errors
     if(providers.gradleProperty('editFixtures').isPresent()) {
-        sourceSets.create("fixtures${suite}") {
-            java.srcDirs = ['src/fixtures/java', "src/fixtures${suite}/java"]
-            compileClasspath += sourceSet.output + classpath
+        sourceSets.create("fixtures${suite.name}") {
+            java.srcDirs = fixtureDirs
+            compileClasspath += testSourceSet.output + testSourceSet.compileClasspath
         }
     }
-    tasks.named(sourceSet.processResourcesTaskName) {
-        from('src/fixtures/java')
-        from("src/fixtures${suite}/java")
+    tasks.named(testSourceSet.processResourcesTaskName) {
+        from(fixtureDirs)
     }
 }
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
-}
-
-def commandsSuiteTasks = commandsSuites.collect { suite -> tasks.named("test${suite}", Test) }
-
-tasks.named('test') {
-    dependsOn commandsSuiteTasks
-}
-
-// Simulation configuration (e.g. environment variables).
-wpi.sim.addGui().defaultEnabled = true
-wpi.sim.addDriverstation()
-
-application.mainClass = ROBOT_MAIN_CLASS
-
-deployArtifact.configureApplication(application)
-wpi.java.configureApplication(application)
-wpi.java.configureTestTasks(test)
-commandsSuiteTasks.each { wpi.java.configureTestTasks(it.get()) }
-
-jar {
-    from('src') { into 'backup/src' }
-    from('vendordeps') { into 'backup/vendordeps' }
-    from('build.gradle') { into 'backup' }
 }
 
 // Configure string concat to always inline compile
