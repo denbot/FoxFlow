@@ -18,16 +18,15 @@ public interface AttemptsTransitions<T> {
      * @throws InvalidStateTransition if the transition is not allowed
      */
     default void attemptTransitionTo(T newState) throws InvalidStateTransition {
-        if(this instanceof LimitsStateTransitions<T> lst) {
-            if (!lst.canTransitionState(newState)) {
-                throw new InvalidStateTransition(this, newState);
-            }
+        var ourClass = this instanceof Enum<?> e ? e.getDeclaringClass() : this.getClass();
+        var theirClass = newState instanceof Enum<?> e ? e.getDeclaringClass() : newState.getClass();
+        boolean sameClass = ourClass.equals(theirClass);
+        if(sameClass && this instanceof LimitsStateTransitions<T> lst && !lst.canTransitionState(newState)) {
+            throw new InvalidStateTransition(this, newState);
         }
 
-        if(this instanceof LimitsTypeTransitions<T> ltt) {
-            if (!ltt.canTransitionType(newState)) {
-                throw new InvalidStateTransition(this, newState);
-            }
+        if(! sameClass && this instanceof LimitsTypeTransitions<T> ltt && !ltt.canTransitionType(newState)) {
+            throw new InvalidStateTransition(this, newState);
         }
     }
 }

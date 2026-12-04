@@ -49,9 +49,9 @@ public class InterfaceValidator implements Validator {
     }
 
     private TypeSpec createRecordWrapper() {
-        ParameterizedTypeName limitsStateTransitions = ParameterizedTypeName
+        ParameterizedTypeName attemptsTransitions = ParameterizedTypeName
                 .get(
-                        ClassName.get(LimitsStateTransitions.class),
+                        ClassName.get(AttemptsTransitions.class),
                         wrappedTypeName
                 );
 
@@ -68,38 +68,28 @@ public class InterfaceValidator implements Validator {
                 .addStatement("return new $1T(data)", wrappedTypeName)
                 .build();
 
-        MethodSpec canTransitionState = MethodSpec
-                .methodBuilder("canTransitionState")
+        MethodSpec attemptTransitionTo = MethodSpec
+                .methodBuilder("attemptTransitionTo")
                 .addAnnotation(Override.class)
                 .addAnnotation(AnnotationSpec.builder(SuppressWarnings.class).addMember("value", "\"unchecked\"").build())
                 .addModifiers(Modifier.PUBLIC)
-                .returns(boolean.class)
-                .addParameter(wrappedTypeName, "data")
+                .addParameter(wrappedTypeName, "other")
                 .addCode("""
-                                Class ourClass = this.data.getClass();
-                                Class theirClass = data.data.getClass();
-                                if(ourClass.equals(theirClass) && this.data instanceof $1T ourData) {
-                                    // otherData's class is ourData's class by the check above, but the compiler doesn't understand that, hence
-                                    // the SuppressWarnings annotation above.
-                                    return ourData.canTransitionState(data.data);
+                                if(this.data instanceof $1T ourData) {
+                                    ourData.attemptTransitionTo(other.data);
                                 }
-                                if(! ourClass.equals(theirClass) && this.data instanceof $2T ourData) {
-                                    return ourData.canTransitionType(data.data);
-                                }
-                                return true;
                                 """,
-                        LimitsStateTransitions.class,
-                        LimitsTypeTransitions.class)
+                        AttemptsTransitions.class)
                 .build();
 
         return TypeSpec
                 .recordBuilder(wrappedTypeName)
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class)
-                .addSuperinterface(limitsStateTransitions)
+                .addSuperinterface(attemptsTransitions)
                 .recordConstructor(constructor)
                 .addMethod(fromRecord)
-                .addMethod(canTransitionState)
+                .addMethod(attemptTransitionTo)
                 .addType(createPair())
                 .addType(createTime())
                 .build();
