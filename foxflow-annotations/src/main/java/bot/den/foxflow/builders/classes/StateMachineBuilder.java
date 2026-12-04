@@ -100,7 +100,6 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
         builder.addField(FieldSpec
                 .builder(names.managerClassName(), "manager")
                 .addModifiers(Modifier.PRIVATE, Modifier.FINAL)
-                .initializer("new $T()", names.managerClassName())
                 .build()
         );
     }
@@ -215,6 +214,11 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
             // We disallow using a record class in the constructor publicly just in case the record has a RobotState.
             var visibility = validator instanceof RecordValidator ? Modifier.PRIVATE : Modifier.PUBLIC;
 
+            CodeBlock toDataType = CodeBlock.of("initialState");
+            if(validator instanceof RecordValidator) {
+                toDataType = CodeBlock.of("$1T.fromRecord(initialState)", validator.wrappedClassName());
+            }
+
             return MethodSpec
                     .constructorBuilder()
                     .addModifiers(visibility)
@@ -223,9 +227,13 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                             this.currentState = initialState;
                             this.currentSubData = this.fromCache.generate(initialState);
                             this.runtimeCache = new $1T(currentSubData, transitionRules);
+                            this.manager = new $2T($3L);
                             currentStatePublisher.set(currentState.toString());
                             """,
-                            names.runtimeCacheName())
+                            names.runtimeCacheName(),
+                            names.managerClassName(),
+                            toDataType
+                            )
                     .build();
         });
 

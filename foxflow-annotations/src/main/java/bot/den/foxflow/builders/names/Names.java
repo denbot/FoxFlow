@@ -19,6 +19,7 @@ public record Names(
         // State Machine names
         ClassName stateMachineClassName,
         ClassName managerClassName,
+        ClassName transitionQueueName,
         ClassName fromClassName,
         ClassName limitedToClassName,
         ClassName toClassName,
@@ -71,6 +72,7 @@ public record Names(
                 validator,
                 stateMachineClassName,
                 stateMachineClassName.nestedClass("Manager"),
+                ClassName.get(obfuscatedPackageName, "TransitionQueue"),
                 ClassName.get(obfuscatedPackageName, "From"),
                 ClassName.get(obfuscatedPackageName, "LimitedTo"),
                 ClassName.get(obfuscatedPackageName, "To"),
