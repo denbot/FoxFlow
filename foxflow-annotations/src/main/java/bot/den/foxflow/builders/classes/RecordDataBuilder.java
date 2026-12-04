@@ -1,5 +1,6 @@
 package bot.den.foxflow.builders.classes;
 
+import bot.den.foxflow.AttemptsTransitions;
 import bot.den.foxflow.Field;
 import bot.den.foxflow.Generated;
 import bot.den.foxflow.LimitsStateTransitions;
@@ -84,14 +85,14 @@ public class RecordDataBuilder implements TypedBuilder<TypeSpec> {
     }
 
     private void addSuperinterface() {
-        ParameterizedTypeName limitsStateTransitions = ParameterizedTypeName
+        ParameterizedTypeName attemptsStateTransitions = ParameterizedTypeName
                 .get(
-                        ClassName.get(LimitsStateTransitions.class),
+                        ClassName.get(AttemptsTransitions.class),
                         validator.wrappedClassName()
                 );
 
         if (validator.supportsStateTransition()) {
-            builder.addSuperinterface(limitsStateTransitions);
+            builder.addSuperinterface(attemptsStateTransitions);
         }
     }
 
@@ -234,7 +235,6 @@ public class RecordDataBuilder implements TypedBuilder<TypeSpec> {
 
     private void addTransitionMethods() {
         List<CodeBlock> attemptTransitions = new ArrayList<>();
-        List<CodeBlock> compareTransitions = new ArrayList<>();
 
         for (var field : validator.fields) {
             // Add the type parameter to the constructor
@@ -243,16 +243,6 @@ public class RecordDataBuilder implements TypedBuilder<TypeSpec> {
 
             var checkStateTransition = validator.supportsStateTransition.get(field.value());
             if (checkStateTransition) {
-                compareTransitions.add(CodeBlock.of(
-                        """
-                                $2T this$1LField = this.$1L();
-                                $2T other$1LField = data.$1L();
-                                if(this$1LField != null && other$1LField != null && !this$1LField.canTransitionState(other$1LField)) return false;
-                                """,
-                        fieldName,
-                        dataTypeName
-                ));
-
                 attemptTransitions.add(CodeBlock.of(
                         """
                                 $2T this$1LField = this.$1L();
@@ -263,19 +253,6 @@ public class RecordDataBuilder implements TypedBuilder<TypeSpec> {
                         dataTypeName
                 ));
             }
-        }
-
-        if (validator.supportsStateTransition()) {
-            MethodSpec canTransitionState = MethodSpec
-                    .methodBuilder("canTransitionState")
-                    .addModifiers(Modifier.PUBLIC, Modifier.DEFAULT)
-                    .returns(boolean.class)
-                    .addParameter(validator.wrappedClassName(), "data")
-                    .addCode(compareTransitions.stream().collect(CodeBlock.joining("\n")))
-                    .addStatement("return true")
-                    .build();
-
-            builder.addMethod(canTransitionState);
         }
 
         // No point in even adding the method if it's just going to be an empty try statement
