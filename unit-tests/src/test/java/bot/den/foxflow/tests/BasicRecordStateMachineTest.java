@@ -5,10 +5,19 @@ import bot.den.foxflow.tests.BasicRecord.InnerEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.simulation.SimHooks;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -331,5 +340,51 @@ public class BasicRecordStateMachineTest {
 
         assertEquals(MultiStateEnum.C, this.machine.currentState().multiState());
         assertEquals(BasicEnum.STATE_A, this.machine.currentState().basic());
+    }
+
+    @ParameterizedTest
+    @MethodSource("runnableTransitions")
+    public void transitionCommandsAreInCorrectOrder(BiConsumer<BasicRecordStateMachine, List<String>> setup) {
+        List<String> log = new ArrayList<>();
+        setup.accept(machine, log);
+
+        machine.poll();
+        Actions.poll();
+
+        // updating the state from an action should run it immediately, meaning we should see its side effect with only
+        // the one state machine poll
+        assertEquals(List.of("A -> B: B", "B -> C"), log);
+        assertEquals(MultiStateEnum.C, machine.currentState().multiState());
+    }
+
+    /**
+     * There's 24 ways to order our 4 required functions for state machine setup. To ensure that our tests can't
+     * possibly fail by only testing one version that happens to work, we test all setup orderings. During testing, it
+     * was found that the ordering can make a difference on the output, so this is not just guarding for the sake of it.
+     */
+    private static Stream<BiConsumer<BasicRecordStateMachine, List<String>>> runnableTransitions() {
+        BiConsumer<BasicRecordStateMachine, List<String>> a = (machine, _) -> machine.state(MultiStateEnum.A).to(MultiStateEnum.B).transitionAlways();
+        BiConsumer<BasicRecordStateMachine, List<String>> b = (machine, _) -> machine.state(MultiStateEnum.A).to(MultiStateEnum.B).run(Actions.runOnce(() -> machine.transitionTo(MultiStateEnum.C)));
+        BiConsumer<BasicRecordStateMachine, List<String>> c = (machine, log) ->  machine.state(MultiStateEnum.A).to(MultiStateEnum.B).run(Actions.runOnce(() -> {
+            switch (machine.currentState().multiState()) {
+                case A -> log.add("A -> B: A");
+                case B -> log.add("A -> B: B");
+                case C -> log.add("A -> B: C");
+                default -> throw new RuntimeException("Unknown state");
+            }
+        }));
+        BiConsumer<BasicRecordStateMachine, List<String>> d = (machine, log) -> machine.state(MultiStateEnum.B).to(MultiStateEnum.C).run(Actions.runOnce(() -> log.add("B -> C")));
+
+        return Stream.of(
+                List.of(a,b,c,d), List.of(a,b,d,c), List.of(a,c,b,d), List.of(a,c,d,b), List.of(a,d,b,c),
+                List.of(a,d,c,b), List.of(b,a,c,d), List.of(b,a,d,c), List.of(b,c,a,d), List.of(b,c,d,a),
+                List.of(b,d,a,c), List.of(b,d,c,a), List.of(c,a,b,d), List.of(c,a,d,b), List.of(c,b,a,d),
+                List.of(c,b,d,a), List.of(c,d,a,b), List.of(c,d,b,a), List.of(d,a,b,c), List.of(d,a,c,b),
+                List.of(d,b,a,c), List.of(d,b,c,a), List.of(d,c,a,b), List.of(d,c,b,a)
+                )
+                .map(consumers -> (
+                        (basicRecordStateMachine, strings) ->
+                                consumers.forEach(function -> function.accept(basicRecordStateMachine, strings)))
+                );
     }
 }

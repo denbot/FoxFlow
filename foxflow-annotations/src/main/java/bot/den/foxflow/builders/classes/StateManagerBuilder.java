@@ -31,10 +31,30 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
+        addFields();
+        addConstructor();
         addAddRuleMethod();
         addTriggerMethod();
         addInExpectedStateMethod();
         addUpdateStateMethod();
+        addApplyStateMethod();
+    }
+
+    private void addFields() {
+        builder.addField(FieldSpec
+                .builder(names.transitionQueueName(), "transitionQueue")
+                .addModifiers(Modifier.PRIVATE)
+                .build()
+        );
+    }
+
+    private void addConstructor() {
+        builder.addMethod(MethodSpec.constructorBuilder()
+                .addModifiers(Modifier.PUBLIC)
+                .addParameter(names.dataTypeName(), "initialData")
+                .addStatement("this.transitionQueue = new $1T(this::applyState, initialData)", names.transitionQueueName())
+                .build()
+        );
     }
 
     private void addAddRuleMethod() {
@@ -130,60 +150,32 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
     }
 
     private void addUpdateStateMethod() {
+        builder.addMethod(MethodSpec
+                .methodBuilder("updateState")
+                .addModifiers(Modifier.PUBLIC)
+                .addParameter(names.dataTypeName(), "nextStateData")
+                .addCode("""
+                        this.transitionQueue.process(nextStateData);
+                        """)
+                .build()
+        );
+    }
+
+    private void addApplyStateMethod() {
         var validator = names.validator();
 
-        MethodSpec.Builder updateStateMethodBuilder = MethodSpec
-                .methodBuilder("updateState")
+        MethodSpec.Builder applyStateMethodBuilder = MethodSpec
+                .methodBuilder("applyState")
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(names.dataTypeName(), "nextStateData");
 
-        if (validator instanceof RecordValidator rv && rv.supportsStateTransition()) {
-            CodeBlock robotOnlyCode = CodeBlock.of("");
-            if(rv.robotStatePresent) {
-                var robotFieldOption = rv.fields.stream().filter(f -> f.value().equals(names.robotStateName())).findFirst();
-                if (robotFieldOption.isEmpty()) {
-                    throw new RuntimeException("Robot state was supposedly present but we couldn't find the field");
-                }
-
-                Field<ClassName> robotField = robotFieldOption.get();
-                robotOnlyCode = CodeBlock.of("""
-                        if(nextStateData.$1L() != null) {
-                            try {
-                                updateState(new $2T(nextStateData.$1L()));
-                            } catch(RuntimeException rex) {
-                                e.addSuppressed(rex);
-                            }
-                        }
-                        """,
-                        robotField.name(),
-                        rv.fieldToInnerClass.get(List.of(robotField))
-                        );
-            }
-
-            updateStateMethodBuilder.addCode("""
-                            var data = $1T.fromRecord(currentState);
-                            try {
-                                data.attemptTransitionTo(nextStateData);
-                            } catch($2T e) {
-                                $3L
-                                throw e;
-                            }
-                            \n""",
-                    names.dataTypeName(),
-                    InvalidStateTransition.class,
-                    robotOnlyCode
-            );
-        } else if (validator instanceof EnumValidator ev && ev.supportsStateTransition()) {
-            updateStateMethodBuilder.addStatement("currentState.attemptTransitionTo(nextStateData)");
-        }
-
         // Create a new data instance or just assign the state manually depending on the type
         if (validator instanceof EnumValidator) {
-            updateStateMethodBuilder
+            applyStateMethodBuilder
                     .addStatement("var nextState = nextStateData");
         } else if (validator instanceof RecordValidator rv) {
             for (var field : rv.fields) {
-                updateStateMethodBuilder.addStatement(
+                applyStateMethodBuilder.addStatement(
                         "var $1LData = nextStateData.$1L()",
                         field.name()
                 );
@@ -212,10 +204,10 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
 
             code.add(");$]\n");
 
-            updateStateMethodBuilder.addCode(code.build());
+            applyStateMethodBuilder.addCode(code.build());
         }
 
-        updateStateMethodBuilder
+        applyStateMethodBuilder
                 .addCode("""
                                 var nextToStates = $1T.this.toCache.generate(nextState);
                                 
@@ -265,7 +257,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                         FailLoudlyException.class,
                         InvalidStateTransition.class);
 
-        builder.addMethod(updateStateMethodBuilder.build());
+        builder.addMethod(applyStateMethodBuilder.build());
     }
 
     @Override
