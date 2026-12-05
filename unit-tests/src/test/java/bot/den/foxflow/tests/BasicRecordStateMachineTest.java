@@ -1,5 +1,6 @@
 package bot.den.foxflow.tests;
 
+import bot.den.foxflow.exceptions.AmbiguousTransition;
 import bot.den.foxflow.exceptions.AmbiguousTransitionSetup;
 import bot.den.foxflow.exceptions.InfiniteLoop;
 import bot.den.foxflow.exceptions.InvalidStateTransition;
@@ -9,7 +10,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.wpilib.driverstation.MatchType;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.simulation.SimHooks;
 
@@ -42,6 +45,7 @@ public class BasicRecordStateMachineTest {
     @AfterEach
     public void cleanup() {
         Actions.reset();
+        Util.setMatchType(MatchType.NONE);
     }
 
     @Test
@@ -250,37 +254,6 @@ public class BasicRecordStateMachineTest {
         assertEquals(BasicEnum.STATE_A, this.machine.currentState().basic());
     }
 
-    @Test
-    void independentTransitionChoosesTheLargestStateToTransitionOn() {
-        // These are two transitions set up separately, but specifying two states in the second qualifier means that one wins
-        this.machine.state(MultiStateEnum.A).to(MultiStateEnum.B).transitionAlways();
-        // Specify MultiStateEnum in the output so these two transitions aren't compatible
-        this.machine.state(MultiStateEnum.A, BasicEnum.START).to(MultiStateEnum.C, BasicEnum.STATE_A).transitionAlways();
-
-        this.machine.poll();
-
-        // After a single poll, only the one should have moved
-        assertEquals(MultiStateEnum.C, this.machine.currentState().multiState());
-        assertEquals(BasicEnum.STATE_A, this.machine.currentState().basic());
-    }
-
-    @Test
-    void independentTransitionChoosesLargestStateToTransitionOn() {
-        AtomicBoolean test = new AtomicBoolean(true);
-
-        // These are two transitions set up separately, but specifying two states in the second qualifier means that one wins
-        // It is important to note that having different transition function causes them to combine in the get nextStage
-        this.machine.state(MultiStateEnum.A, BasicEnum.START, InnerEnum.STAR).to(MultiStateEnum.B).transitionAlways();
-        this.machine.state(MultiStateEnum.A, BasicEnum.START).to(MultiStateEnum.C).transitionWhen(test::get);
-
-        this.machine.poll();
-
-        // The one with more specifiers should have won
-        assertEquals(MultiStateEnum.B, this.machine.currentState().multiState());
-        assertEquals(BasicEnum.START, this.machine.currentState().basic());
-        assertEquals(InnerEnum.STAR, this.machine.currentState().inner());
-    }
-
     /**
      * This test was added because we realized the "state" or "to" methods were not created for this particular
      * permutation of our record components.
@@ -321,26 +294,6 @@ public class BasicRecordStateMachineTest {
 
         assertEquals(BasicEnum.STATE_A, this.machine.currentState().basic());
         assertEquals(InnerEnum.CIRCLE, this.machine.currentState().inner());
-    }
-
-    @Test
-    void sameTimeWithDifferentTransitionsChoosesTheLargestFromState() {
-        // These are two transitions set up separately, but specifying two states in the second qualifier means that one wins
-        this.machine.state(MultiStateEnum.A).to(MultiStateEnum.B).transitionAfter(5);
-        // Specify MultiStateEnum in the output so these two transitions aren't compatible
-        this.machine.state(MultiStateEnum.A, BasicEnum.START).to(MultiStateEnum.C, BasicEnum.STATE_A).transitionAfter(5);
-
-        // Start by making sure nothing moved
-        this.machine.poll();
-        assertEquals(MultiStateEnum.A, this.machine.currentState().multiState());
-        assertEquals(BasicEnum.START, this.machine.currentState().basic());
-
-        // Move 5 seconds forward and make sure we transitioned the correct state
-        SimHooks.stepTiming(5);
-        this.machine.poll();
-
-        assertEquals(MultiStateEnum.C, this.machine.currentState().multiState());
-        assertEquals(BasicEnum.STATE_A, this.machine.currentState().basic());
     }
 
     @ParameterizedTest
@@ -417,6 +370,26 @@ public class BasicRecordStateMachineTest {
         );
     }
 
+    @ParameterizedTest
+    @EnumSource(MatchType.class)
+    public void willGetAmbiguousTransitionDuringRuntime(MatchType type) {
+        Util.setMatchType(type);
+
+        machine.transitionTo(BasicEnum.STATE_A);
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionAlways();
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionWhen(() -> true);
+
+        if(type == MatchType.NONE) {
+            assertThrows(
+                    AmbiguousTransition.class,
+                    machine::poll
+            );
+        } else {
+            assertDoesNotThrow(machine::poll);
+            assertNotEquals(BasicEnum.STATE_A, machine.currentState().basic());
+        }
+    }
+
     @Test
     @Timeout(value = 1, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     public void infiniteLoop() {
@@ -431,7 +404,7 @@ public class BasicRecordStateMachineTest {
 
         assertThrows(
                 InfiniteLoop.class,
-                () -> machine.poll()
+                machine::poll
         );
     }
 }

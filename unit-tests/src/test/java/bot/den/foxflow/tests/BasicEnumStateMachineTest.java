@@ -1,11 +1,12 @@
 package bot.den.foxflow.tests;
 
-import bot.den.foxflow.exceptions.AmbiguousTransitionSetup;
-import bot.den.foxflow.exceptions.DuplicateTimeSetup;
-import bot.den.foxflow.exceptions.InfiniteLoop;
-import bot.den.foxflow.exceptions.InvalidStateTransition;
+import bot.den.foxflow.exceptions.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.wpilib.driverstation.MatchType;
 import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.SimHooks;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,6 +27,7 @@ public class BasicEnumStateMachineTest {
     @AfterEach
     public void cleanup() {
         Actions.reset();
+        Util.setMatchType(MatchType.NONE);
     }
 
     @Test
@@ -389,6 +391,42 @@ public class BasicEnumStateMachineTest {
         );
     }
 
+    @ParameterizedTest
+    @EnumSource(MatchType.class)
+    public void willGetAmbiguousTransitionDuringRuntime(MatchType type) {
+        Util.setMatchType(type);
+
+        var machine = new BasicEnumStateMachine(BasicEnum.STATE_A);
+
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionAlways();
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionWhen(() -> true);
+
+        if(type == MatchType.NONE) {
+            assertThrows(
+                    AmbiguousTransition.class,
+                    machine::poll
+            );
+        } else {
+            assertDoesNotThrow(machine::poll);
+            assertNotEquals(BasicEnum.STATE_A, machine.currentState());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(MatchType.class)
+    public void willNotGetAmbiguousTransitionIfMovingToTheSameState(MatchType type) {
+        Util.setMatchType(type);
+
+        var machine = new BasicEnumStateMachine(BasicEnum.STATE_A);
+
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionAlways();
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionWhen(() -> true);
+
+        assertDoesNotThrow(machine::poll);
+
+        assertEquals(BasicEnum.STATE_B, machine.currentState());
+    }
+
     @Test
     @Timeout(value = 1, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     public void infiniteLoop() {
@@ -405,7 +443,7 @@ public class BasicEnumStateMachineTest {
 
         assertThrows(
                 InfiniteLoop.class,
-                () -> machine.poll()
+                machine::poll
         );
     }
 

@@ -72,7 +72,6 @@ public class RobotStateTest {
         }
 
         machine.state(MultiStateEnum.A, from).to(MultiStateEnum.B).transitionAlways();
-        machine.state(MultiStateEnum.A).to(MultiStateEnum.C).transitionAlways();  // We should never see this transition
 
         // Update the driver station state and poll for changes
         Util.setDriverStationState(to);

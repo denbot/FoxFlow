@@ -10,10 +10,14 @@ import bot.den.foxflow.builders.TypedBuilder;
 import bot.den.foxflow.builders.features.CommandsV2;
 import bot.den.foxflow.builders.methods.TransitionToBuilder;
 import bot.den.foxflow.builders.methods.TransitionToBuilder.TransitionToCode;
+import bot.den.foxflow.exceptions.AmbiguousTransition;
 import bot.den.foxflow.validator.EnumValidator;
 import bot.den.foxflow.validator.RecordValidator;
 import bot.den.foxflow.validator.Validator;
 import com.palantir.javapoet.*;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.MatchType;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.hardware.hal.ControlWord;
 import org.wpilib.networktables.NetworkTableInstance;
@@ -23,6 +27,7 @@ import org.wpilib.networktables.StringTopic;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -212,7 +217,7 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
             var visibility = validator instanceof RecordValidator ? Modifier.PRIVATE : Modifier.PUBLIC;
 
             CodeBlock toDataType = CodeBlock.of("initialState");
-            if(validator instanceof RecordValidator) {
+            if (validator instanceof RecordValidator) {
                 toDataType = CodeBlock.of("$1T.fromRecord(initialState)", validator.wrappedClassName());
             }
 
@@ -221,16 +226,16 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                     .addModifiers(visibility)
                     .addParameter(validator.originalTypeName(), "initialState")
                     .addCode("""
-                            this.currentState = initialState;
-                            this.currentSubData = this.fromCache.generate(initialState);
-                            this.runtimeCache = new $1T(currentSubData, transitionRules);
-                            this.manager = new $2T($3L);
-                            currentStatePublisher.set(currentState.toString());
-                            """,
+                                    this.currentState = initialState;
+                                    this.currentSubData = this.fromCache.generate(initialState);
+                                    this.runtimeCache = new $1T(currentSubData, transitionRules);
+                                    this.manager = new $2T($3L);
+                                    currentStatePublisher.set(currentState.toString());
+                                    """,
                             names.runtimeCacheName(),
                             names.managerClassName(),
                             toDataType
-                            )
+                    )
                     .build();
         });
 
@@ -470,13 +475,9 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
     }
 
     private void addGetNextStateMethod() {
-        var pairList = ParameterizedTypeName.get(
+        var dataList = ParameterizedTypeName.get(
                 ClassName.get(List.class),
-                names.pairName()
-        );
-        var pairSet = ParameterizedTypeName.get(
-                ClassName.get(Set.class),
-                names.pairName()
+                names.dataTypeName()
         );
 
         MethodSpec.Builder getNextStateMethodBuilder = MethodSpec
@@ -493,85 +494,86 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                                         possibleOptions.addAll(entry.getValue());
                                     }
                                 }
-
+                                
                                 var currentTimer = this.timerMap.get(this.runtimeCache.timerFromState);
                                 if(currentTimer != null && currentTimer.hasElapsed(this.runtimeCache.timeLimit.time())) {
-                                    possibleOptions.add(new $3T(this.runtimeCache.timerFromState, this.runtimeCache.timeLimit.data()));
+                                    possibleOptions.add(this.runtimeCache.timeLimit.data());
                                 }
                                 
                                 if(possibleOptions.isEmpty()) {
                                     return null;
                                 } else if(possibleOptions.size() == 1) {
-                                    return possibleOptions.get(0).b();
+                                    return possibleOptions.get(0);
                                 }
                                 """,
-                        pairList,
-                        ArrayList.class,
-                        names.pairName()
+                        dataList,
+                        ArrayList.class
                 );
 
+        CodeBlock matchTypeSafety = CodeBlock.of("""
+                        if($2T.getMatchType() != $1T.NONE) {
+                            // We'd rather not crash the robot during competition so I guess we're guessing.
+                            $3T.reportWarning(
+                                "Avoided an ambiguous transition during a match by guessing\\n" +
+                                "currentState: " + currentState + "\\n" +
+                                "incompatibleState: " + mergedResult + "\\n" +
+                                "newState: " + option,
+                                false
+                            );
+                            return mergedResult;
+                        }
+                        """,
+                MatchType.class,
+                MatchState.class,
+                DriverStationErrors.class
+        );
 
         if (validator instanceof RecordValidator) {
             getNextStateMethodBuilder
                     .addCode("""
-                                    $1T finalResults = new $2T<>();
-                                    $4T seen = new $5T<>(possibleOptions);
+                                    $1T mergedResult = null;
                                     while(!possibleOptions.isEmpty()) {
-                                        $1T mergedResults = new $2T<>();
+                                        $1T option = possibleOptions.remove(0);
                                     
-                                        $3T option = possibleOptions.remove(0);
-                                        boolean mergedThisOne = false;
-                                        for(var other : possibleOptions) {
-                                            if(option.equals(other)) {
-                                                continue;
-                                            }
-                                            if(option.a().canMerge(other.a()) && option.b().canMerge(other.b())) {
-                                                var newPair = new $3T(option.a().merge(other.a()), option.b().merge(other.b()));
-                                                if(seen.contains(newPair)) {
-                                                    continue;
-                                                }
-                                    
-                                                mergedResults.add(newPair);
-                                                mergedThisOne = true;
-                                                seen.add(newPair);
-                                            }
+                                        if(mergedResult == null) {
+                                            mergedResult = option;
+                                        } else if(mergedResult.canMerge(option)) {
+                                            mergedResult = mergedResult.merge(option);
+                                        } else {
+                                            $3L
+                                            throw new $2T(currentState, option, mergedResult);
                                         }
-                                    
-                                        if(!mergedThisOne) {
-                                            finalResults.add(option);
-                                        }
-                                    
-                                        possibleOptions.addAll(mergedResults);
                                     }
                                     
-                                    // Get the only item
-                                    if(finalResults.size() == 1) {
-                                        return finalResults.get(0).b();
-                                    }
-                                    
-                                    $1T bestOptions = new $2T<>();
-                                    int bestNumElements = 0;
-                                    for(var option : finalResults) {
-                                        int ourNumElements = option.a().numElements();
-                                        if(ourNumElements < bestNumElements) {
-                                            continue;
-                                        } else if(ourNumElements > bestNumElements) {
-                                            bestOptions = new $2T<>();
-                                            bestNumElements = ourNumElements;
-                                        }
-                                        bestOptions.add(option);
-                                    }
-                                    
-                                    return bestOptions.get(0).b();
+                                    return mergedResult;
                                     """,
-                            pairList,
-                            ArrayList.class,
-                            names.pairName(),
-                            pairSet,
-                            HashSet.class
+                            names.dataTypeName(),
+                            AmbiguousTransition.class,
+                            matchTypeSafety
                     );
         } else {
-            getNextStateMethodBuilder.addStatement("return null");
+            getNextStateMethodBuilder
+                    .addCode("""
+                                    $1T mergedResult = null;
+                                    while(!possibleOptions.isEmpty()) {
+                                        $1T option = possibleOptions.remove(0);
+                                    
+                                        if(mergedResult == null) {
+                                            mergedResult = option;
+                                        } else if(mergedResult == option) {
+                                            // This is fine, we're still moving to the same element
+                                            continue;
+                                        } else {
+                                            $3L
+                                            throw new $2T(currentState, option, mergedResult);
+                                        }
+                                    }
+                                    
+                                    return mergedResult;
+                                    """,
+                            names.dataTypeName(),
+                            AmbiguousTransition.class,
+                            matchTypeSafety);
         }
 
         builder.addMethod(getNextStateMethodBuilder.build());
@@ -615,8 +617,8 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                 .methodBuilder("regenerateTransitionCaches")
                 .addModifiers(Modifier.PRIVATE)
                 .addCode("""
-                        this.runtimeCache = new $T(currentSubData, transitionRules);
-                        """,
+                                this.runtimeCache = new $T(currentSubData, transitionRules);
+                                """,
                         names.runtimeCacheName())
                 .build()
         );
