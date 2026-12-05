@@ -5,6 +5,7 @@ import bot.den.foxflow.Generated;
 import bot.den.foxflow.builders.names.Names;
 import bot.den.foxflow.builders.TypedBuilder;
 import bot.den.foxflow.builders.features.CommandsV2;
+import bot.den.foxflow.exceptions.AmbiguousTransitionSetup;
 import bot.den.foxflow.exceptions.DuplicateTimeSetup;
 import bot.den.foxflow.exceptions.FailLoudlyException;
 import bot.den.foxflow.exceptions.InvalidStateTransition;
@@ -64,46 +65,44 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                 .addParameter(names.dataTypeName(), "fromState")
                 .addParameter(names.rule().name(), "rule")
                 .addCode("""
-                        if($1T.this.fromCache.enable(fromState)) {
-                            $1T.this.currentSubData = $1T.this.fromCache.generate($1T.this.currentState);
-                        }
-                        
-                        $1T.this.transitionRules.computeIfAbsent(fromState, _ -> new $2T<>());
-
-                        if(rule.condition() instanceof $3T($6T time)) {
-                            for(var otherRule : $1T.this.transitionRules.get(fromState)) {
-                                if(otherRule.condition() instanceof $3T($6T otherTime)) {
-                                    throw new $4T(
-                                            fromState,
-                                            time,
-                                            otherTime
-                                    );
+                                if($1T.this.fromCache.enable(fromState)) {
+                                    $1T.this.currentSubData = $1T.this.fromCache.generate($1T.this.currentState);
                                 }
-                            }
-
-                            $1T.this.timerMap.put(fromState, new $5T());
-                        } else if(rule.condition() instanceof $7T($8T toState)) {
-                            $1T.this.toCache.enable(toState);
-                        }
-                        
-                        $1T.this.transitionRules.get(fromState).add(rule);
-                        
-                        if($1T.this.currentSubData.contains(fromState)) {
-                            $1T.this.regenerateTransitionCaches();
-
-                            if($1T.this.timerMap.containsKey(fromState)) {
-                                $1T.this.timerMap.get(fromState).start();
-                            }
-                        }
-                        """,
+                                """,
+                        names.stateMachineClassName())
+                .addCode("""
+                                $1T.this.transitionRules
+                                    .computeIfAbsent(fromState, $2T::new)
+                                    .add(rule);
+                                """,
                         names.stateMachineClassName(),
-                        ArrayList.class,
+                        names.rule().list())
+                .beginControlFlow("switch(rule.condition())")
+                .addCode("""
+                                case $2T($3T time) -> $1T.this.timerMap.put(fromState, new $4T());
+                                """,
+                        names.stateMachineClassName(),
                         names.rule().condition().after(),
-                        DuplicateTimeSetup.class,
-                        Timer.class,
                         Time.class,
+                        Timer.class)
+                .addCode("""
+                                case $2T($3T toState) -> $1T.this.toCache.enable(toState);
+                                """,
+                        names.stateMachineClassName(),
                         names.rule().condition().onTransition(),
                         names.dataTypeName())
+                .addCode("default -> {}")
+                .endControlFlow()
+                .addCode("""
+                                if($1T.this.currentSubData.contains(fromState)) {
+                                    $1T.this.regenerateTransitionCaches();
+
+                                    if($1T.this.timerMap.containsKey(fromState)) {
+                                        $1T.this.timerMap.get(fromState).start();
+                                    }
+                                }
+                                """,
+                        names.stateMachineClassName())
                 .build()
         );
     }
@@ -117,13 +116,13 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                     .addParameter(EventLoop.class, "eventLoop")
                     .addParameter(names.dataTypeName(), "state")
                     .addCode("""
-                                if(! $1T.this.triggerMap.containsKey(state)) {
-                                    var trigger = new Trigger(eventLoop, this.inExpectedState(state));
-                                    triggerMap.put(state, trigger);
-                                }
+                                    if(! $1T.this.triggerMap.containsKey(state)) {
+                                        var trigger = new Trigger(eventLoop, this.inExpectedState(state));
+                                        triggerMap.put(state, trigger);
+                                    }
 
-                                return triggerMap.get(state);
-                                """,
+                                    return triggerMap.get(state);
+                                    """,
                             names.stateMachineClassName()
                     )
                     .build()

@@ -6,6 +6,9 @@ public record Rule(
         // Name of the rule
         ClassName name,
 
+        // The list version of rules (Wraps List<Rule> with helpers)
+        ClassName list,
+
         // Conditions
         Condition condition,
 
@@ -21,6 +24,7 @@ public record Rule(
 
         this(
                 ruleName,
+                ruleName.peerClass("Rules"),
                 new Condition(conditionName),
                 new Action(actionName)
         );

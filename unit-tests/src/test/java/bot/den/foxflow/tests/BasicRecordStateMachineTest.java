@@ -1,11 +1,11 @@
 package bot.den.foxflow.tests;
 
+import bot.den.foxflow.exceptions.AmbiguousTransitionSetup;
 import bot.den.foxflow.exceptions.InvalidStateTransition;
 import bot.den.foxflow.tests.BasicRecord.InnerEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.wpilib.hardware.hal.HAL;
@@ -15,8 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -386,5 +385,33 @@ public class BasicRecordStateMachineTest {
                         (basicRecordStateMachine, strings) ->
                                 consumers.forEach(function -> function.accept(basicRecordStateMachine, strings)))
                 );
+    }
+
+    @Test
+    public void willGetAmbiguousTransitionSetupOnSameWhenCallWithSameState() {
+        BooleanSupplier transitionLambda = () -> true;
+
+        // These two are valid together because the resulting states wouldn't conflict
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionWhen(transitionLambda);
+        machine.state(BasicEnum.STATE_A).to(MultiStateEnum.B).transitionWhen(transitionLambda);
+
+        // This conflicts with an already set up transition for the same type of `to` state.
+        assertThrows(
+                AmbiguousTransitionSetup.class,
+                () -> machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionWhen(transitionLambda)
+        );
+    }
+
+    @Test
+    public void willGetAmbiguousTransitionSetupOnSameAlwaysCallWithSameState() {
+        // These two are valid together because the resulting states wouldn't conflict
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionAlways();
+        machine.state(BasicEnum.STATE_A).to(MultiStateEnum.B).transitionAlways();
+
+        // This conflicts with an already set up transition for the same type of `to` state.
+        assertThrows(
+                AmbiguousTransitionSetup.class,
+                () -> machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionAlways()
+        );
     }
 }
