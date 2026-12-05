@@ -16,6 +16,8 @@ import com.palantir.javapoet.TypeSpec;
 
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.NestingKind;
 
 public class StateMachineGenerator {
     final ProcessingEnvironment processingEnv;
@@ -29,6 +31,10 @@ public class StateMachineGenerator {
         this.environment = environment;
         this.processingEnv = environment.processingEnvironment();
         var element = environment.element();
+
+        if(element.getNestingKind() != NestingKind.TOP_LEVEL || !element.getModifiers().contains(Modifier.PUBLIC)) {
+            throw new InvalidSetupException("@StateMachine annotation must be used on a public top-level class");
+        }
 
         if (element.getKind() == ElementKind.ENUM) {
             this.validator = new EnumValidator(environment);
