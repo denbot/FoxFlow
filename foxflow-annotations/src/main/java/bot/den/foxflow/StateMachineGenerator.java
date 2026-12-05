@@ -3,6 +3,7 @@ package bot.den.foxflow;
 import bot.den.foxflow.builders.HasClassName;
 import bot.den.foxflow.builders.OnlyWriteOnce;
 import bot.den.foxflow.builders.TypedBuilder;
+import bot.den.foxflow.builders.classes.rules.RulesBuilder;
 import bot.den.foxflow.builders.names.Names;
 import bot.den.foxflow.builders.classes.*;
 import bot.den.foxflow.builders.classes.rules.RuleBuilder;
@@ -50,6 +51,7 @@ public class StateMachineGenerator {
             }
         }
         generate(new RuleBuilder(names));
+        generate(new RulesBuilder(names));
         generate(new PairBuilder(names));
         generate(new TimeBuilder(names));
         generate(new LimitedToBuilder(names));

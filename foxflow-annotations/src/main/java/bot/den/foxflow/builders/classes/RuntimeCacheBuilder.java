@@ -42,10 +42,7 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
         var transitionRuleMapType = ParameterizedTypeName.get(
                 ClassName.get(Map.class),
                 names.dataTypeName(),
-                ParameterizedTypeName.get(
-                        ClassName.get(List.class),
-                        names.rule().name()
-                )
+                names.rule().list()
         );
 
         CodeBlock timerCacheNumElementsLimiter;

@@ -4,12 +4,14 @@ import bot.den.foxflow.exceptions.AmbiguousTransitionSetup;
 import bot.den.foxflow.exceptions.DuplicateTimeSetup;
 import bot.den.foxflow.exceptions.InvalidStateTransition;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.simulation.SimHooks;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.wpilib.units.Units.Seconds;
@@ -360,6 +362,32 @@ public class BasicEnumStateMachineTest {
         assertThrows(
                 DuplicateTimeSetup.class,
                 () -> machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionAfter(Seconds.of(1))
+        );
+    }
+
+    @Test
+    public void willGetAmbiguousTransitionSetupOnSameWhenCallWithSameState() {
+        var machine = new BasicEnumStateMachine(BasicEnum.STATE_A);
+
+        BooleanSupplier transitionLambda = () -> true;
+
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionWhen(transitionLambda);
+
+        assertThrows(
+                AmbiguousTransitionSetup.class,
+                () -> machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionWhen(transitionLambda)
+        );
+    }
+
+    @Test
+    public void willGetAmbiguousTransitionSetupOnSameAlwaysCallWithSameState() {
+        var machine = new BasicEnumStateMachine(BasicEnum.STATE_A);
+
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_B).transitionAlways();
+
+        assertThrows(
+                AmbiguousTransitionSetup.class,
+                () -> machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionAlways()
         );
     }
 
