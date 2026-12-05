@@ -4,6 +4,7 @@ import bot.den.foxflow.Field;
 import bot.den.foxflow.builders.HasClassName;
 import bot.den.foxflow.builders.TypedBuilder;
 import bot.den.foxflow.builders.names.Names;
+import bot.den.foxflow.exceptions.InfiniteLoop;
 import bot.den.foxflow.exceptions.InvalidStateTransition;
 import bot.den.foxflow.validator.EnumValidator;
 import bot.den.foxflow.validator.RecordValidator;
@@ -136,6 +137,13 @@ public class TransitionQueueBuilder implements TypedBuilder<TypeSpec>, HasClassN
             attemptTransition = CodeBlock.of("currentData.attemptTransitionTo(data);");
         }
 
+        CodeBlock throwIfSeen = CodeBlock.of("""
+                if(seen.contains(currentData)) {
+                    throw new $1T(currentData);
+                }
+                """,
+                InfiniteLoop.class);
+
         if (validator instanceof RecordValidator rv) {
             CodeBlock robotOnlyCode = CodeBlock.of("");
             if(rv.robotStatePresent) {
@@ -149,6 +157,7 @@ public class TransitionQueueBuilder implements TypedBuilder<TypeSpec>, HasClassN
                         if(data.$1L() != null) {
                             try {
                                 currentData = data.merge(currentData);
+                                $3L
                                 this.processor.accept(new $2T(data.$1L()));
                             } catch(RuntimeException rex) {
                                 e.addSuppressed(rex);
@@ -156,7 +165,8 @@ public class TransitionQueueBuilder implements TypedBuilder<TypeSpec>, HasClassN
                         }
                         """,
                         robotField.name(),
-                        rv.fieldToInnerClass.get(List.of(robotField))
+                        rv.fieldToInnerClass.get(List.of(robotField)),
+                        throwIfSeen
                 );
             }
 
@@ -165,6 +175,7 @@ public class TransitionQueueBuilder implements TypedBuilder<TypeSpec>, HasClassN
                                 $1L
 
                                 currentData = data.merge(currentData);
+                                $4L
                                 this.processor.accept(data);
                             } catch($2T e) {
                                 $3L
@@ -173,15 +184,18 @@ public class TransitionQueueBuilder implements TypedBuilder<TypeSpec>, HasClassN
                             \n""",
                     attemptTransition,
                     InvalidStateTransition.class,
-                    robotOnlyCode
+                    robotOnlyCode,
+                    throwIfSeen
             );
-        } else if (validator instanceof EnumValidator ev) {
+        } else if (validator instanceof EnumValidator) {
             return CodeBlock.of("""
                     $1L
                     currentData = data;
+                    $2L
                     this.processor.accept(data);
                     """,
-                    attemptTransition);
+                    attemptTransition,
+                    throwIfSeen);
         }
         throw new RuntimeException("Unknown validator type");
     }
