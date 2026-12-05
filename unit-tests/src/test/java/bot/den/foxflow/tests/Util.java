@@ -1,6 +1,7 @@
 package bot.den.foxflow.tests;
 
 import bot.den.foxflow.RobotState;
+import org.wpilib.driverstation.MatchType;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.simulation.DriverStationSim;
 
@@ -34,6 +35,11 @@ public class Util {
             }
         }
 
+        DriverStationSim.notifyNewData();
+    }
+
+    public static void setMatchType(MatchType matchType) {
+        DriverStationSim.setMatchType(matchType);
         DriverStationSim.notifyNewData();
     }
 }

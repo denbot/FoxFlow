@@ -44,7 +44,6 @@ public class RecordDataBuilder implements TypedBuilder<TypeSpec> {
         addMergeMethod();
 
         addTransitionMethods();
-        addNumElementsMethod();
 
         addNestedTypes();
     }
@@ -273,14 +272,6 @@ public class RecordDataBuilder implements TypedBuilder<TypeSpec> {
         }
     }
 
-    private void addNumElementsMethod() {
-        builder.addMethod(MethodSpec
-                .methodBuilder("numElements")
-                .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
-                .returns(int.class)
-                .build());
-    }
-
     private void addNestedTypes() {
         for (var types : validator.fieldToInnerClass.keySet()) {
             ClassName nestedName = validator.fieldToInnerClass.get(types);
@@ -302,19 +293,12 @@ public class RecordDataBuilder implements TypedBuilder<TypeSpec> {
             recordConstructor.addParameter(dataTypeName, fieldName);
         }
 
-        MethodSpec numElements = MethodSpec
-                .methodBuilder("numElements")
-                .addModifiers(Modifier.PUBLIC)
-                .returns(int.class)
-                .addStatement("return $1L", types.size())
-                .build();
 
         TypeSpec.Builder innerClass = TypeSpec
                 .recordBuilder(nestedName)
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .recordConstructor(recordConstructor.build())
-                .addSuperinterface(validator.wrappedClassName())
-                .addMethod(numElements);
+                .addSuperinterface(validator.wrappedClassName());
 
         if (removeNullsMap.containsKey(nestedName)) {
             MethodSpec.Builder removeNullsMethod = MethodSpec

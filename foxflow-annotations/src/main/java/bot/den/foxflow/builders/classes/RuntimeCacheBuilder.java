@@ -45,16 +45,6 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
                 names.rule().list()
         );
 
-        CodeBlock timerCacheNumElementsLimiter;
-
-        if (names.validator() instanceof RecordValidator) {
-            timerCacheNumElementsLimiter = CodeBlock.builder()
-                    .addStatement("setCache = setCache || this.timeLimit.time().equals(time) && this.timerFromState.numElements() < state.numElements()")
-                    .build();
-        } else {
-            timerCacheNumElementsLimiter = CodeBlock.builder().build();
-        }
-
         var constructor = MethodSpec
                 .constructorBuilder()
                 .addParameter(subDataSetType, "currentSubData")
@@ -68,44 +58,43 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
                                 
                                     for (var rule : transitionRules.get(state)) {
                                         switch(rule.action()) {
-                                            case $4T($5T data) -> {
+                                            case $3T($4T data) -> {
                                                 switch(rule.condition()) {
-                                                    case $6T _ -> {
-                                                        $3T supplier = () -> true;
+                                                    case $5T _ -> {
+                                                        $2T supplier = () -> true;
                                                         this.transitionWhen
                                                             .computeIfAbsent(supplier, _ -> new $1T<>())
-                                                            .add(new $2T(state, data));
+                                                            .add(data);
                                                     }
-                                                    case $7T($3T supplier) -> {
+                                                    case $6T($2T supplier) -> {
                                                         this.transitionWhen
                                                             .computeIfAbsent(supplier, _ -> new $1T<>())
-                                                            .add(new $2T(state, data));
+                                                            .add(data);
                                                     }
-                                                    case $8T($9T time) -> {
+                                                    case $7T($8T time) -> {
                                                         // If we have no time limit yet or this new time limit is shorter than our current one
                                                         boolean setCache = this.timeLimit == null || this.timeLimit.time().gt(time);
-                                                        $11L
                                 
                                                         if(setCache) {
-                                                            this.timeLimit = new $10T(data, time);
+                                                            this.timeLimit = new $9T(data, time);
                                                             this.timerFromState = state;
                                                         }
                                                     }
-                                                    default -> throw new $13T("Cannot combine TransitionTo action with that condition");
+                                                    default -> throw new $11T("Cannot combine TransitionTo action with that condition");
                                                 }
                                             }
-                                            case $14T($15T command) -> {
+                                            case $12T($13T command) -> {
                                                 switch(rule.condition()) {
-                                                    case $12T($5T toState) -> this.transitionCommand
+                                                    case $10T($4T toState) -> this.transitionCommand
                                                         .computeIfAbsent(toState, _ -> new $1T<>())
                                                         .add(command);
-                                                    default -> throw new $13T("Cannot combine RunCommand action with that condition");
+                                                    default -> throw new $11T("Cannot combine RunCommand action with that condition");
                                                 }
                                             }
-                                            case $16T _ -> {
+                                            case $14T _ -> {
                                                 switch(rule.condition()) {
-                                                    case $12T($5T toState) -> this.failLoudly.add(toState);
-                                                    default -> throw new $13T("Cannot combine RunCommand action with that condition");
+                                                    case $10T($4T toState) -> this.failLoudly.add(toState);
+                                                    default -> throw new $11T("Cannot combine RunCommand action with that condition");
                                                 }
                                             }
                                         }
@@ -113,7 +102,6 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
                                 });
                                 """,
                         ArrayList.class,
-                        names.pairName(),
                         BooleanSupplier.class,
                         names.rule().action().transitionTo(),
                         names.dataTypeName(),
@@ -122,7 +110,6 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
                         names.rule().condition().after(),
                         Time.class,
                         names.timeName(),
-                        timerCacheNumElementsLimiter,
                         names.rule().condition().onTransition(),
                         UnsupportedOperationException.class,
                         names.rule().action().runCommand(),
@@ -140,7 +127,7 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
                 ClassName.get(BooleanSupplier.class),
                 ParameterizedTypeName.get(
                         ClassName.get(List.class),
-                        names.pairName()
+                        names.dataTypeName()
                 )
         );
 
