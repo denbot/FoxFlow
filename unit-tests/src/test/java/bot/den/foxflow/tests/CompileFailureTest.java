@@ -242,4 +242,32 @@ public class CompileFailureTest {
                 .hadErrorContaining("@DefaultState must only be used on enum constants")
                 .inFile(file);
     }
+
+    @Test
+    public void stateMachineOnInnerClass() {
+        var file = JavaFileObjects.forResource("fixtures/bad_state_machine_annotation/InnerClass.java");
+
+        var compilation = Compiler.javac()
+                .withProcessors(new StateMachineAnnotationProcessor())
+                .compile(file);
+
+        assertThat(compilation).hadErrorCount(1);
+        assertThat(compilation)
+                .hadErrorContaining("@StateMachine annotation must be used on a public top-level class")
+                .inFile(file);
+    }
+
+    @Test
+    public void stateMachineOnNonPublicClass() {
+        var file = JavaFileObjects.forResource("fixtures/bad_state_machine_annotation/NonPublicClass.java");
+
+        var compilation = Compiler.javac()
+                .withProcessors(new StateMachineAnnotationProcessor())
+                .compile(file);
+
+        assertThat(compilation).hadErrorCount(1);
+        assertThat(compilation)
+                .hadErrorContaining("@StateMachine annotation must be used on a public top-level class")
+                .inFile(file);
+    }
 }
