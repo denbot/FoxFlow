@@ -2,11 +2,9 @@ package bot.den.foxflow.tests;
 
 import bot.den.foxflow.exceptions.AmbiguousTransitionSetup;
 import bot.den.foxflow.exceptions.DuplicateTimeSetup;
+import bot.den.foxflow.exceptions.InfiniteLoop;
 import bot.den.foxflow.exceptions.InvalidStateTransition;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.simulation.SimHooks;
 
@@ -388,6 +386,26 @@ public class BasicEnumStateMachineTest {
         assertThrows(
                 AmbiguousTransitionSetup.class,
                 () -> machine.state(BasicEnum.STATE_A).to(BasicEnum.STATE_C).transitionAlways()
+        );
+    }
+
+    @Test
+    @Timeout(value = 1, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    public void infiniteLoop() {
+        var machine = new BasicEnumStateMachine(BasicEnum.START);
+
+        // So we can start our infinite loop
+        machine.state(BasicEnum.START).to(BasicEnum.STATE_A).transitionAlways();
+
+        // Now set up the loop
+        machine.state(BasicEnum.START).to(BasicEnum.STATE_A)
+                .run(Actions.runOnce(() -> machine.transitionTo(BasicEnum.START)));
+        machine.state(BasicEnum.STATE_A).to(BasicEnum.START)
+                .run(Actions.runOnce(() -> machine.transitionTo(BasicEnum.STATE_A)));
+
+        assertThrows(
+                InfiniteLoop.class,
+                () -> machine.poll()
         );
     }
 
