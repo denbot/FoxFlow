@@ -77,7 +77,7 @@ public class LimitedToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
         builder.addMethod(MethodSpec
                 .methodBuilder("run")
                 .addModifiers(Modifier.PUBLIC)
-                .addParameter(this.names.commandTypeName(), "command")
+                .addParameter(this.names.features().commandType(), "command")
                 .addCode("""
                         var rule = new $1T(new $2T(toState), new $3T(command));
                         this.manager.addRule(fromState, rule);

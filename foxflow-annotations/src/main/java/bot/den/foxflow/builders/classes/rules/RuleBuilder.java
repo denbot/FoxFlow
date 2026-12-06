@@ -27,7 +27,7 @@ public class RuleBuilder implements TypedBuilder<TypeSpec>, HasClassName {
         builder.addType(new ActionBuilder(
                 rule.action(),
                 names.dataTypeName(),
-                names.commandTypeName()
+                names.features().commandType()
         ).build());
     }
 

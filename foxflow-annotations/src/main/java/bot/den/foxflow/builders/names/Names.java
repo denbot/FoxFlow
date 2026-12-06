@@ -25,8 +25,7 @@ public record Names(
         Features features,
 
         // Related useful names we might use from features that are easier to propagate up in one place
-        ClassName dataTypeName,
-        ClassName commandTypeName
+        ClassName dataTypeName
 ) {
     public Names(
             Environment environment,
@@ -60,8 +59,7 @@ public record Names(
                 ClassName.get(RobotState.class),
                 new Rule(obfuscatedPackageName),
                 features,
-                dataTypeName,
-                features.commandType()
+                dataTypeName
         );
     }
 

@@ -110,7 +110,7 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
                         names.rule().condition().onTransition(),
                         UnsupportedOperationException.class,
                         names.rule().action().runCommand(),
-                        names.commandTypeName(),
+                        names.features().commandType(),
                         names.rule().action().failLoudly()
                 )
                 .build();
