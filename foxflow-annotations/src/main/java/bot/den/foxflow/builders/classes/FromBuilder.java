@@ -20,7 +20,7 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
             Names names
     ) {
         this.names = names;
-        builder = TypeSpec.classBuilder(names.fromClassName())
+        builder = TypeSpec.classBuilder(names.dsl().fromName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -33,7 +33,7 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
 
     private void addFields() {
         builder.addField(FieldSpec
-                .builder(names.managerClassName(), "manager")
+                .builder(names.internals().managerName(), "manager")
                 .addModifiers(Modifier.PRIVATE, Modifier.FINAL)
                 .build()
         );
@@ -49,7 +49,7 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
         builder.addMethod(MethodSpec
                 .constructorBuilder()
                 .addModifiers(Modifier.PUBLIC)
-                .addParameter(names.managerClassName(), "manager")
+                .addParameter(names.internals().managerName(), "manager")
                 .addParameter(names.dataTypeName(), "state")
                 .addStatement("this.targetState = state")
                 .addStatement("this.manager = manager")
@@ -71,8 +71,8 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
                     .methodBuilder("to")
                     .addModifiers(Modifier.PUBLIC)
                     .addParameter(validator.originalTypeName(), "state")
-                    .returns(names.toClassName())
-                    .addStatement("return new $T(this.manager, this.targetState, state)", names.toClassName())
+                    .returns(names.dsl().toName())
+                    .addStatement("return new $T(this.manager, this.targetState, state)", names.dsl().toName())
                     .build();
         });
 
@@ -88,8 +88,8 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
                     }
 
                     boolean hasRobotStateField = fields.stream().anyMatch(f -> f.value().equals(names.robotStateName()));
-                    var returnValue = hasRobotStateField ? names.limitedToClassName() : names.toClassName();
-                    var callingMethodName = returnValue.equals(names.toClassName()) ? "to" : "limitedTo";
+                    var returnValue = hasRobotStateField ? names.dsl().limitedToName() : names.dsl().toName();
+                    var callingMethodName = returnValue.equals(names.dsl().toName()) ? "to" : "limitedTo";
 
                     MethodSpec.Builder methodBuilder = MethodSpec
                             .methodBuilder("to")
@@ -119,9 +119,9 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
         toMethods.wrappedType(() -> MethodSpec
                 .methodBuilder("to")
                 .addModifiers(Modifier.PRIVATE)
-                .returns(names.toClassName())
+                .returns(names.dsl().toName())
                 .addParameter(validator.wrappedClassName(), "state")
-                .addStatement("return new $T(this.manager, this.targetState, state)", names.toClassName())
+                .addStatement("return new $T(this.manager, this.targetState, state)", names.dsl().toName())
                 .build());
 
         // For field sets with a robot state, this internal method will be called, which returns the LimitedTo class
@@ -129,9 +129,9 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
             var method = MethodSpec
                     .methodBuilder("limitedTo")
                     .addModifiers(Modifier.PRIVATE)
-                    .returns(names.limitedToClassName())
+                    .returns(names.dsl().limitedToName())
                     .addParameter(names.dataTypeName(), "state")
-                    .addStatement("return new $T(this.manager, this.targetState, state)", names.limitedToClassName())
+                    .addStatement("return new $T(this.manager, this.targetState, state)", names.dsl().limitedToName())
                     .build();
 
             toMethods.add(method);
@@ -168,10 +168,10 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
                 .methodBuilder("gatesCommand")
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(names.features().commandType(), "command")
-                .returns(names.gatesCommandName())
+                .returns(names.dsl().gatesCommandName())
                 .addStatement(
                         "return new $1T(manager.inExpectedState(this.targetState), command)",
-                        names.gatesCommandName()
+                        names.dsl().gatesCommandName()
                 )
                 .build()
         );
@@ -184,6 +184,6 @@ public class FromBuilder implements TypedBuilder<TypeSpec>, HasClassName {
 
     @Override
     public ClassName className() {
-        return names.fromClassName();
+        return names.dsl().fromName();
     }
 }

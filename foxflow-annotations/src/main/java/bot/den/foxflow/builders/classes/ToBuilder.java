@@ -21,10 +21,10 @@ public class ToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
             Names names
     ) {
         this.names = names;
-        builder = TypeSpec.classBuilder(names.toClassName())
+        builder = TypeSpec.classBuilder(names.dsl().toName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class)
-                .superclass(names.limitedToClassName());
+                .superclass(names.dsl().limitedToName());
 
         addConstructor();
         addWhenMethod();
@@ -36,7 +36,7 @@ public class ToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
         builder.addMethod(MethodSpec
                 .constructorBuilder()
                 .addModifiers(Modifier.PUBLIC)
-                .addParameter(names.managerClassName(), "manager")
+                .addParameter(names.internals().managerName(), "manager")
                 .addParameter(names.dataTypeName(), "fromState")
                 .addParameter(names.dataTypeName(), "toState")
                 .addStatement("super(manager, fromState, toState)")
@@ -106,6 +106,6 @@ public class ToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
 
     @Override
     public ClassName className() {
-        return names.toClassName();
+        return names.dsl().toName();
     }
 }

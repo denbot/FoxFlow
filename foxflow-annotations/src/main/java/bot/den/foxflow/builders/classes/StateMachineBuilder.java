@@ -27,7 +27,6 @@ import org.wpilib.networktables.StringTopic;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -43,7 +42,7 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
     ) {
         this.names = names;
         this.validator = names.validator();
-        builder = TypeSpec.classBuilder(names.stateMachineClassName())
+        builder = TypeSpec.classBuilder(names.dsl().stateMachineName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -95,7 +94,7 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
 
     private void addRuntimeCacheFields() {
         builder.addField(FieldSpec
-                .builder(names.runtimeCacheName(), "runtimeCache")
+                .builder(names.internals().runtimeCacheName(), "runtimeCache")
                 .addModifiers(Modifier.PRIVATE)
                 .build()
         );
@@ -103,7 +102,7 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
 
     private void addManagerField() {
         builder.addField(FieldSpec
-                .builder(names.managerClassName(), "manager")
+                .builder(names.internals().managerName(), "manager")
                 .addModifiers(Modifier.PRIVATE, Modifier.FINAL)
                 .build()
         );
@@ -111,16 +110,16 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
 
     private void addEnabledCacheFields() {
         builder.addField(FieldSpec
-                .builder(names.enabledCacheName(), "fromCache")
+                .builder(names.internals().enabledCacheName(), "fromCache")
                 .addModifiers(Modifier.PRIVATE, Modifier.FINAL)
-                .initializer("new $T()", names.enabledCacheName())
+                .initializer("new $T()", names.internals().enabledCacheName())
                 .build());
 
 
         builder.addField(FieldSpec
-                .builder(names.enabledCacheName(), "toCache")
+                .builder(names.internals().enabledCacheName(), "toCache")
                 .addModifiers(Modifier.PRIVATE, Modifier.FINAL)
-                .initializer("new $T()", names.enabledCacheName())
+                .initializer("new $T()", names.internals().enabledCacheName())
                 .build());
     }
 
@@ -232,8 +231,8 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                                     this.manager = new $2T($3L);
                                     currentStatePublisher.set(currentState.toString());
                                     """,
-                            names.runtimeCacheName(),
-                            names.managerClassName(),
+                            names.internals().runtimeCacheName(),
+                            names.internals().managerName(),
                             toDataType
                     )
                     .build();
@@ -266,7 +265,7 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                     // It has a default value, and it can be overridden, so we allow both options
                     return Stream.of(null, classNameField).toList();
                 })
-                .fields((fields, className) -> {
+                .fields((fields, _) -> {
                     if (!(validator instanceof RecordValidator rv)) {
                         throw new UnsupportedOperationException("This method should not have been called with a non-record validator");
                     }
@@ -330,8 +329,8 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                     .methodBuilder("state")
                     .addModifiers(Modifier.PUBLIC)
                     .addParameter(validator.originalTypeName(), "state")
-                    .returns(names.fromClassName())
-                    .addStatement("return new $T(this.manager, $L)", names.fromClassName(), dataParameter)
+                    .returns(names.dsl().fromName())
+                    .addStatement("return new $T(this.manager, $L)", names.dsl().fromName(), dataParameter)
                     .build();
         });
 
@@ -341,8 +340,8 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                     .methodBuilder("state")
                     .addModifiers(Modifier.PRIVATE)
                     .addParameter(validator.wrappedClassName(), "state")
-                    .returns(names.fromClassName())
-                    .addStatement("return new $T(this.manager, state)", names.fromClassName())
+                    .returns(names.dsl().fromName())
+                    .addStatement("return new $T(this.manager, state)", names.dsl().fromName())
                     .build();
         });
 
@@ -360,7 +359,7 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                     MethodSpec.Builder methodBuilder = MethodSpec
                             .methodBuilder("state")
                             .addModifiers(Modifier.PUBLIC)
-                            .returns(names.fromClassName());
+                            .returns(names.dsl().fromName());
 
                     for (var field : fields) {
                         methodBuilder.addParameter(field.value(), field.name());
@@ -619,7 +618,7 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
                 .addCode("""
                                 this.runtimeCache = new $T(currentSubData, transitionRules);
                                 """,
-                        names.runtimeCacheName())
+                        names.internals().runtimeCacheName())
                 .build()
         );
     }
@@ -631,6 +630,6 @@ public class StateMachineBuilder implements TypedBuilder<TypeSpec>, HasClassName
 
     @Override
     public ClassName className() {
-        return names.stateMachineClassName();
+        return names.dsl().stateMachineName();
     }
 }

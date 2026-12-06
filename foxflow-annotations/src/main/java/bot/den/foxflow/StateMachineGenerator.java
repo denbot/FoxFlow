@@ -63,7 +63,7 @@ public class StateMachineGenerator {
         generate(new LimitedToBuilder(names));
         generate(new ToBuilder(names));
         generate(new FromBuilder(names));
-        generate(new GatedCommandBuilder(names.gatesCommandName(), names.features()));
+        generate(new GatedCommandBuilder(names.dsl().gatesCommandName(), names.features()));
         generate(new RuntimeCacheBuilder(names));
         generate(new EnabledCacheBuilder(names));
         generate(new TransitionQueueBuilder(names));

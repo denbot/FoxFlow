@@ -1,12 +1,9 @@
 package bot.den.foxflow.builders.classes;
 
-import bot.den.foxflow.Field;
 import bot.den.foxflow.Generated;
 import bot.den.foxflow.builders.names.Names;
 import bot.den.foxflow.builders.TypedBuilder;
 import bot.den.foxflow.builders.features.CommandsV2;
-import bot.den.foxflow.exceptions.AmbiguousTransitionSetup;
-import bot.den.foxflow.exceptions.DuplicateTimeSetup;
 import bot.den.foxflow.exceptions.FailLoudlyException;
 import bot.den.foxflow.exceptions.InvalidStateTransition;
 import bot.den.foxflow.validator.EnumValidator;
@@ -28,7 +25,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
             Names names
     ) {
         this.names = names;
-        builder = TypeSpec.classBuilder(names.managerClassName())
+        builder = TypeSpec.classBuilder(names.internals().managerName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -43,7 +40,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
 
     private void addFields() {
         builder.addField(FieldSpec
-                .builder(names.transitionQueueName(), "transitionQueue")
+                .builder(names.internals().transitionQueueName(), "transitionQueue")
                 .addModifiers(Modifier.PRIVATE)
                 .build()
         );
@@ -53,7 +50,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
         builder.addMethod(MethodSpec.constructorBuilder()
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(names.dataTypeName(), "initialData")
-                .addStatement("this.transitionQueue = new $1T(this::applyState, initialData)", names.transitionQueueName())
+                .addStatement("this.transitionQueue = new $1T(this::applyState, initialData)", names.internals().transitionQueueName())
                 .build()
         );
     }
@@ -69,26 +66,26 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                                     $1T.this.currentSubData = $1T.this.fromCache.generate($1T.this.currentState);
                                 }
                                 """,
-                        names.stateMachineClassName())
+                        names.dsl().stateMachineName())
                 .addCode("""
                                 $1T.this.transitionRules
                                     .computeIfAbsent(fromState, $2T::new)
                                     .add(rule);
                                 """,
-                        names.stateMachineClassName(),
+                        names.dsl().stateMachineName(),
                         names.rule().list())
                 .beginControlFlow("switch(rule.condition())")
                 .addCode("""
                                 case $2T($3T time) -> $1T.this.timerMap.put(fromState, new $4T());
                                 """,
-                        names.stateMachineClassName(),
+                        names.dsl().stateMachineName(),
                         names.rule().condition().after(),
                         Time.class,
                         Timer.class)
                 .addCode("""
                                 case $2T($3T toState) -> $1T.this.toCache.enable(toState);
                                 """,
-                        names.stateMachineClassName(),
+                        names.dsl().stateMachineName(),
                         names.rule().condition().onTransition(),
                         names.dataTypeName())
                 .addCode("default -> {}")
@@ -102,7 +99,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                                     }
                                 }
                                 """,
-                        names.stateMachineClassName())
+                        names.dsl().stateMachineName())
                 .build()
         );
     }
@@ -123,7 +120,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
 
                                     return triggerMap.get(state);
                                     """,
-                            names.stateMachineClassName()
+                            names.dsl().stateMachineName()
                     )
                     .build()
             );
@@ -143,7 +140,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                                 
                                 return () -> $1T.this.currentSubData.contains(state);
                                 """,
-                        names.stateMachineClassName())
+                        names.dsl().stateMachineName())
                 .build()
         );
     }
@@ -251,7 +248,7 @@ public class StateManagerBuilder implements TypedBuilder<TypeSpec> {
                                 
                                 regenerateTransitionCaches();
                                 """,
-                        names.stateMachineClassName(),
+                        names.dsl().stateMachineName(),
                         Collections.class,
                         FailLoudlyException.class,
                         InvalidStateTransition.class);

@@ -2,34 +2,21 @@ package bot.den.foxflow.builders.names;
 
 import bot.den.foxflow.Environment;
 import bot.den.foxflow.RobotState;
-import bot.den.foxflow.builders.features.CommandsV2;
 import bot.den.foxflow.builders.features.Features;
 import bot.den.foxflow.validator.EnumValidator;
 import bot.den.foxflow.validator.RecordValidator;
 import bot.den.foxflow.validator.Validator;
 import com.palantir.javapoet.ClassName;
-import com.palantir.javapoet.ParameterizedTypeName;
 
 import javax.lang.model.util.Elements;
-import java.util.List;
 
 public record Names(
         Validator validator,
 
         // State Machine names
-        ClassName stateMachineClassName,
-        ClassName managerClassName,
-        ClassName transitionQueueName,
-        ClassName fromClassName,
-        ClassName limitedToClassName,
-        ClassName toClassName,
-        ClassName dataTypeName,
+        DSL dsl,
+        Internals internals,
         ClassName robotStateName,
-        ClassName pairName,
-        ClassName timeName,
-        ClassName runtimeCacheName,
-        ClassName enabledCacheName,
-        ClassName gatesCommandName,
 
         // Sub-names for deeply nested classes
         Rule rule,
@@ -38,8 +25,8 @@ public record Names(
         Features features,
 
         // Related useful names we might use from features that are easier to propagate up in one place
-        ClassName commandTypeName,
-        ParameterizedTypeName commandListType
+        ClassName dataTypeName,
+        ClassName commandTypeName
 ) {
     public Names(
             Environment environment,
@@ -62,31 +49,19 @@ public record Names(
             String obfuscatedPackageName
     ) {
         Features features = new Features(elements);
-        var commandListType = ParameterizedTypeName.get(
-                ClassName.get(List.class),
-                features.commandType()
-        );
 
         ClassName dataTypeName = dataTypeName(validator);
+        var dsl = new DSL(stateMachineClassName, obfuscatedPackageName);
+        var internals = new Internals(stateMachineClassName, obfuscatedPackageName);
         this(
                 validator,
-                stateMachineClassName,
-                stateMachineClassName.nestedClass("Manager"),
-                ClassName.get(obfuscatedPackageName, "TransitionQueue"),
-                ClassName.get(obfuscatedPackageName, "From"),
-                ClassName.get(obfuscatedPackageName, "LimitedTo"),
-                ClassName.get(obfuscatedPackageName, "To"),
-                dataTypeName,
+                dsl,
+                internals,
                 ClassName.get(RobotState.class),
-                ClassName.get(obfuscatedPackageName, "Pair"),
-                ClassName.get(obfuscatedPackageName, "Time"),
-                ClassName.get(obfuscatedPackageName, "RuntimeCache"),
-                ClassName.get(obfuscatedPackageName, "EnabledCache"),
-                stateMachineClassName.peerClass("GatesCommand"),
                 new Rule(obfuscatedPackageName),
                 features,
-                features.commandType(),
-                commandListType
+                dataTypeName,
+                features.commandType()
         );
     }
 
