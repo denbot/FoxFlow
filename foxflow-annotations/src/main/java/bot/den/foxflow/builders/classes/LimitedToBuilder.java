@@ -22,7 +22,7 @@ public class LimitedToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
             Names names
     ) {
         this.names = names;
-        builder = TypeSpec.classBuilder(names.limitedToClassName())
+        builder = TypeSpec.classBuilder(names.dsl().limitedToName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -35,7 +35,7 @@ public class LimitedToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
 
     private void addFields() {
         builder.addField(FieldSpec
-                .builder(names.managerClassName(), "manager")
+                .builder(names.internals().managerName(), "manager")
                 .addModifiers(Modifier.FINAL)
                 .build()
         );
@@ -57,7 +57,7 @@ public class LimitedToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
         MethodSpec.Builder constructorBuilder = MethodSpec
                 .constructorBuilder()
                 .addModifiers(Modifier.PUBLIC)
-                .addParameter(names.managerClassName(), "manager")
+                .addParameter(names.internals().managerName(), "manager")
                 .addParameter(names.dataTypeName(), "fromState")
                 .addParameter(names.dataTypeName(), "toState")
                 .addCode("""
@@ -155,6 +155,6 @@ public class LimitedToBuilder implements TypedBuilder<TypeSpec>, HasClassName {
 
     @Override
     public ClassName className() {
-        return names.limitedToClassName();
+        return names.dsl().limitedToName();
     }
 }

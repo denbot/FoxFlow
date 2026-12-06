@@ -10,7 +10,6 @@ import com.palantir.javapoet.*;
 
 import javax.lang.model.element.Modifier;
 import java.util.*;
-import java.util.function.Function;
 
 public class EnabledCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName {
     private final Names names;
@@ -22,7 +21,7 @@ public class EnabledCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
         this.names = names;
 
         builder = TypeSpec
-                .classBuilder(names.enabledCacheName())
+                .classBuilder(names.internals().enabledCacheName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -135,6 +134,6 @@ public class EnabledCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
 
     @Override
     public ClassName className() {
-        return names.enabledCacheName();
+        return names.internals().enabledCacheName();
     }
 }

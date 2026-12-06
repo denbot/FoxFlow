@@ -4,10 +4,7 @@ import bot.den.foxflow.Generated;
 import bot.den.foxflow.builders.HasClassName;
 import bot.den.foxflow.builders.TypedBuilder;
 import bot.den.foxflow.builders.names.Names;
-import bot.den.foxflow.validator.RecordValidator;
-import bot.den.foxflow.validator.Validator;
 import com.palantir.javapoet.*;
-import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Time;
 
 import javax.lang.model.element.Modifier;
@@ -21,7 +18,7 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
     public RuntimeCacheBuilder(Names names) {
         this.names = names;
 
-        builder = TypeSpec.classBuilder(names.runtimeCacheName())
+        builder = TypeSpec.classBuilder(names.internals().runtimeCacheName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -109,7 +106,7 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
                         names.rule().condition().when(),
                         names.rule().condition().after(),
                         Time.class,
-                        names.timeName(),
+                        names.internals().timeName(),
                         names.rule().condition().onTransition(),
                         UnsupportedOperationException.class,
                         names.rule().action().runCommand(),
@@ -143,7 +140,7 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
         var transitionCommandCacheType = ParameterizedTypeName.get(
                 ClassName.get(Map.class),
                 names.dataTypeName(),
-                names.commandListType()
+                names.features().commandListType()
         );
 
         builder.addField(FieldSpec
@@ -176,7 +173,7 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
         );
 
         builder.addField(FieldSpec
-                .builder(names.timeName(), "timeLimit")
+                .builder(names.internals().timeName(), "timeLimit")
                 .addModifiers(Modifier.PUBLIC)
                 .build()
         );
@@ -189,6 +186,6 @@ public class RuntimeCacheBuilder implements TypedBuilder<TypeSpec>, HasClassName
 
     @Override
     public ClassName className() {
-        return names.runtimeCacheName();
+        return names.internals().runtimeCacheName();
     }
 }

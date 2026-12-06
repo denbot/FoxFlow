@@ -18,7 +18,7 @@ public class TimeBuilder implements TypedBuilder<TypeSpec>, HasClassName {
     public TimeBuilder(Names names) {
         this.names = names;
 
-        builder = TypeSpec.recordBuilder(names.timeName())
+        builder = TypeSpec.recordBuilder(names.internals().timeName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -42,6 +42,6 @@ public class TimeBuilder implements TypedBuilder<TypeSpec>, HasClassName {
 
     @Override
     public ClassName className() {
-        return names.timeName();
+        return names.internals().timeName();
     }
 }

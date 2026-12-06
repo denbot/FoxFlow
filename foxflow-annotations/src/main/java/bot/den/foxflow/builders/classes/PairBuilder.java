@@ -17,7 +17,7 @@ public class PairBuilder implements TypedBuilder<TypeSpec>, HasClassName {
     public PairBuilder(Names names) {
         this.names = names;
 
-        builder = TypeSpec.recordBuilder(names.pairName())
+        builder = TypeSpec.recordBuilder(names.internals().pairName())
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Generated.class);
 
@@ -41,6 +41,6 @@ public class PairBuilder implements TypedBuilder<TypeSpec>, HasClassName {
 
     @Override
     public ClassName className() {
-        return names.pairName();
+        return names.internals().pairName();
     }
 }

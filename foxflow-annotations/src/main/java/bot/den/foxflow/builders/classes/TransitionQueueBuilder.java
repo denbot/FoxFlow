@@ -23,7 +23,7 @@ public class TransitionQueueBuilder implements TypedBuilder<TypeSpec>, HasClassN
     public TransitionQueueBuilder(Names names) {
         this.names = names;
 
-        this.builder = TypeSpec.classBuilder(names.transitionQueueName())
+        this.builder = TypeSpec.classBuilder(names.internals().transitionQueueName())
                 .addModifiers(Modifier.PUBLIC);
 
         this.consumerType = ParameterizedTypeName.get(
@@ -207,6 +207,6 @@ public class TransitionQueueBuilder implements TypedBuilder<TypeSpec>, HasClassN
 
     @Override
     public ClassName className() {
-        return names.transitionQueueName();
+        return names.internals().transitionQueueName();
     }
 }

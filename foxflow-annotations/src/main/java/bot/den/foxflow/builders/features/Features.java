@@ -1,8 +1,11 @@
 package bot.den.foxflow.builders.features;
 
 import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.ParameterizedTypeName;
+import com.palantir.javapoet.TypeName;
 
 import javax.lang.model.util.Elements;
+import java.util.List;
 
 public record Features(
         CommandsV2 commandsV2
@@ -22,5 +25,12 @@ public record Features(
         }
 
         return ClassName.get(Runnable.class);
+    }
+
+    public TypeName commandListType() {
+        return ParameterizedTypeName.get(
+                ClassName.get(List.class),
+                this.commandType()
+        );
     }
 }
